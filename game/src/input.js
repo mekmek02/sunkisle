@@ -1,6 +1,6 @@
-// Keyboard and mouse. Held keys walk and jump; the mouse aims at a cell; left click digs and right
-// click places; 1 to 3 pick the block. One-shot presses (start, pause, restart) are queued as bit
-// flags and taken once by the loop.
+// Keyboard and mouse. Held keys walk and jump; the pointer aims at a cell; left click digs and
+// right click places; keys 1 to 4 pick a hotbar slot. One-shot presses (start, pause, restart) are
+// queued as bit flags and taken once by the loop.
 
 export const ACTION_CONFIRM = 1;
 export const ACTION_PAUSE = 2;
@@ -11,25 +11,33 @@ export function createInput(canvas, view) {
   let actions = 0;
   let slot = -1;
 
+  function aim(event) {
+    const box = canvas.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return;
+    mouse.x = ((event.clientX - box.left) / box.width) * view.width;
+    mouse.y = ((event.clientY - box.top) / box.height) * view.height;
+  }
+
   window.addEventListener('keydown', (event) => {
     if (['Space', 'Enter'].includes(event.code) && !event.repeat) actions |= ACTION_CONFIRM;
     if (['KeyP', 'Escape'].includes(event.code) && !event.repeat) actions |= ACTION_PAUSE;
-    if (/^Digit[1-3]$/.test(event.code)) slot = Number(event.code.slice(5)) - 1;
+    if (/^Digit[1-4]$/.test(event.code)) slot = Number(event.code.slice(5)) - 1;
     held.add(event.code);
     if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
   });
   window.addEventListener('keyup', (event) => held.delete(event.code));
   window.addEventListener('blur', () => held.clear());
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  canvas.addEventListener('pointermove', (event) => {
-    const box = canvas.getBoundingClientRect();
-    mouse.x = ((event.clientX - box.left) / box.width) * view.width;
-    mouse.y = ((event.clientY - box.top) / box.height) * view.height;
-  });
+  canvas.addEventListener('pointermove', aim);
   canvas.addEventListener('pointerdown', (event) => {
+    aim(event);
     if (event.button === 0) mouse.dig = true;
     if (event.button === 2) mouse.place = true;
     actions |= ACTION_CONFIRM;
+  });
+  canvas.addEventListener('pointerleave', () => {
+    mouse.dig = false;
+    mouse.place = false;
   });
 
   return {
